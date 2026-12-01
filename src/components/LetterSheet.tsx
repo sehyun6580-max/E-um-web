@@ -31,7 +31,6 @@ export default function LetterSheet({
   const [from, setFrom] = useState(fromName);
   const [drafting, setDrafting] = useState(false);
   const [notice, setNotice] = useState("");
-  const [safety, setSafety] = useState("");
   const [link, setLink] = useState("");
 
   const canDraft = messages.length > 0 && !busy;
@@ -39,7 +38,6 @@ export default function LetterSheet({
   async function draftWithEum() {
     setDrafting(true);
     setNotice("");
-    setSafety("");
     setLink("");
     try {
       const res = await fetch("/api/letter", {
@@ -55,11 +53,15 @@ export default function LetterSheet({
       };
       if (!res.ok) throw new Error(json.error || "초안을 만들지 못했어요.");
       if (json.blocked) {
-        setSafety(json.reason || "대화에 안전이 걱정되는 이야기가 있어서, 지금은 편지보다 안전을 먼저 챙기면 좋겠어요.");
+        onLetter({
+          safety:
+            json.reason ||
+            "대화에 안전이 걱정되는 이야기가 있어서, 지금은 편지보다 안전을 먼저 챙기면 좋겠어요.",
+        });
         return;
       }
       if (!json.letter) throw new Error("아직 편지로 옮길 내용이 적어요. 조금 더 이야기해 보세요.");
-      onLetter({ text: json.letter.slice(0, LETTER_MAX) });
+      onLetter({ text: json.letter.slice(0, LETTER_MAX), safety: "" });
       setNotice("초안을 썼어요. 내 말투로 고친 뒤 링크를 만들어 보세요.");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "초안을 만들지 못했어요.");
@@ -70,7 +72,7 @@ export default function LetterSheet({
 
   async function makeLink() {
     const text = letter.text.trim();
-    if (!text) return;
+    if (!text || letter.safety) return;
     setLink(
       await letterLink({
         kind: "letter",
@@ -132,7 +134,7 @@ export default function LetterSheet({
         </p>
       </div>
 
-      {safety && <SafetyCard reason={safety} />}
+      {letter.safety && <SafetyCard reason={letter.safety} />}
 
       <label className="field">
         <span className="field-label">
@@ -158,7 +160,12 @@ export default function LetterSheet({
         {notice}
       </p>
 
-      {link ? (
+      {letter.safety ? (
+        <p className="lt-hint" role="status">
+          지금은 안전이 먼저라서 편지 링크를 만들 수 없어요. 상황이 달라졌다면 이음과 더 이야기한 뒤 다시
+          써 보세요.
+        </p>
+      ) : link ? (
         <LinkBox link={link} shareTitle="이음에서 편지가 왔어요" />
       ) : (
         <button

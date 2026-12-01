@@ -13,6 +13,8 @@ export interface ChatMessage {
   personaName?: string;
   content: string;
   createdAt: number;
+  /** 답변을 받는 중. 받다가 새로고침하면 남아 있어서, 다시 열 때 끊긴 답변으로 본다. */
+  pending?: boolean;
   error?: string;
 }
 
@@ -59,6 +61,8 @@ export interface Persona {
 export interface LetterDraft {
   to: string;
   text: string;
+  /** 안전 안내가 떴으면 그 이유. 비어 있지 않으면 편지 링크를 만들 수 없다. */
+  safety: string;
 }
 
 export interface UserData {

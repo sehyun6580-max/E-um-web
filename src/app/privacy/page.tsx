@@ -9,7 +9,7 @@ import "./privacy.css";
  * 고칠 때는 시행일(EFFECTIVE)을 바꾸고, 바뀐 내용을 '지난 방침'에 한 줄 남겨요.
  */
 
-const EFFECTIVE = "2026년 11월 5일";
+const EFFECTIVE = "2026년 12월 1일";
 
 /** 개인정보 보호책임자. 사람이나 연락처가 바뀌면 여기만 고치면 돼요. */
 const OFFICER = {
@@ -40,7 +40,7 @@ const HOLDINGS = [
   },
   {
     what: "화해 편지 (받는 사람 호칭, 편지 내용, 답장)",
-    where: "링크 주소의 # 뒤. 이음 서버에는 저장하지 않아요",
+    where: "쓰는 중인 편지와 안전 안내는 내 브라우저, 보낸 편지는 링크 주소의 # 뒤. 이음 서버에는 저장하지 않아요",
     sent: "편지 초안을 만들 때만 대화, 메모, 받는 사람 호칭을 보내요. 링크를 여는 것만으로는 내용이 서버로 가지 않아요",
   },
   {
@@ -294,7 +294,7 @@ export default function PrivacyPage() {
         <section>
           <h2>11. 방침이 바뀌면</h2>
           <p>내용이 바뀌면 이 페이지에 새 시행일과 함께 알려요.</p>
-          <p className="pv-history">지난 방침: 없음 (처음 만든 방침이에요)</p>
+          <p className="pv-history">지난 방침: 2026년 11월 5일 (12월 1일에 쓰는 중인 편지와 안전 안내의 저장 위치를 자세히 적었어요)</p>
         </section>
       </article>
 

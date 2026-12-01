@@ -141,9 +141,26 @@ export function mockChat(
   return tagged(title, body, other);
 }
 
+function flipSafety(title: string, check: string): string {
+  return `<제목>${title}</제목>\n<본문></본문>\n<점검>${check}</점검>`;
+}
+
 export function mockFlip(messages: ApiMessage[]): string {
   const first = messages.find((m) => m.role === "user")?.content ?? "";
   const polite = isPolite(first);
+  const users = messages.filter((m) => m.role === "user").map((m) => m.content);
+  if (users.some((u) => CRISIS.test(u))) {
+    return flipSafety(
+      "지금은 안전이 먼저예요",
+      "지금은 상대 입장보다 당신의 마음이 먼저예요. 많이 힘드셨겠어요. 자살예방상담전화 109(24시간, 무료)에 연락해 보세요. 당장 위험하다고 느껴지면 112나 119에 바로 연락해 주세요.",
+    );
+  }
+  if (users.some((u) => DANGER.test(u))) {
+    return flipSafety(
+      "상대 입장보다 안전이 먼저예요",
+      "당신 탓이 아니에요. 지금은 상대 입장을 헤아리기보다 안전을 먼저 챙기면 좋겠어요. 당장 위험하면 112, 가정폭력·데이트폭력·스토킹 상담은 여성긴급전화 1366에서 24시간 받을 수 있어요.",
+    );
+  }
   return [
     "<제목>상대의 자리에서 같은 장면 보기</제목>",
     "<본문>나는 요즘 예전만큼 연락을 자주 하지 못했다. 그 사이에 연인이 마음을 쓰고 있었다는 건 오늘 대화에서 처음 전해 들었다. 나는 바쁘다는 이유로 미리 말하지 않았고, 그게 어떻게 보였을지는 따로 생각해 보지 않았다.</본문>",
