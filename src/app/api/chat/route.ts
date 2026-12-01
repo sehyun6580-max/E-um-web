@@ -1,4 +1,4 @@
-import { chatSystemPrompt } from "@/lib/server/prompts";
+import { chatSystemPrompt, tagHistory } from "@/lib/server/prompts";
 import { pickProvider, streamFromModel, textStreamResponse } from "@/lib/server/llm";
 import { mockChat, typeOut } from "@/lib/server/mock";
 import { badRequest, readMessages, readMode, readPersona } from "@/lib/server/validate";
@@ -26,5 +26,5 @@ export async function POST(request: Request) {
     return textStreamResponse(typeOut(mockChat(mode, stage, messages, persona.speech)), provider);
   }
   const system = chatSystemPrompt(mode, stage, userTurn, persona, topic);
-  return textStreamResponse(streamFromModel(provider, system, messages), provider);
+  return textStreamResponse(streamFromModel(provider, system, tagHistory(messages)), provider);
 }
