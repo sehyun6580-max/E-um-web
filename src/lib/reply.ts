@@ -7,20 +7,24 @@ export const ERROR_MARK = "[[EUM_ERROR]]";
 /** 모델에 넘기는 최근 메시지 수 (기능설명서: 20개) */
 export const CONTEXT_LIMIT = 20;
 
+/** 태그 내용이 끝나는 곳: 닫는 태그 아무거나, 또는 다음 여는 태그 */
+const TAG_END = /<\/[^<>]*>|<(?:제목|본문|다른시선|점검)>/;
+/** 화면에 새어 나오면 안 되는 태그 (끝에 걸친 반쪽 태그 포함) */
+const stripTags = (text: string) => text.replace(/<\/[^<>]*>|<(?:제목|본문|다른시선|점검)>/g, "").replace(/<\/?[^<>]*$/, "").trim();
+
 /**
  * 태그 하나의 내용을 꺼낸다. 아직 닫는 태그가 안 온(스트리밍 중) 경우에도
  * 지금까지 온 만큼 돌려주고, 끝에 걸친 반쪽 태그("</본")는 지운다.
  */
 export function extractTag(raw: string, tag: string): string {
   const open = `<${tag}>`;
-  const close = `</${tag}>`;
   const i = raw.indexOf(open);
   if (i === -1) return "";
-  const start = i + open.length;
-  const j = raw.indexOf(close, start);
-  if (j !== -1) return raw.slice(start, j).trim();
-  return raw
-    .slice(start)
+  const rest = raw.slice(i + open.length);
+  // 닫는 태그의 글자가 틀리거나(</本문>) 빠져도, 아무 닫는 태그나 다음 여는 태그에서 끊는다.
+  const end = rest.search(TAG_END);
+  if (end !== -1) return rest.slice(0, end).trim();
+  return rest
     .replace(/<\/?[^>]*$/, "")
     .trim();
 }
@@ -31,15 +35,45 @@ export interface ParsedReply {
   other: string;
 }
 
+/**
+ * 모델이 여는 태그를 빼먹었을 때. 첫 줄이 짧으면 제목으로 보고,
+ * 끝에 다른시선 태그가 있으면 그 앞 한 줄을 다른시선으로 본다. 아니면 전체가 본문이다.
+ */
+function parseUntagged(raw: string): ParsedReply {
+  let main = raw;
+  let other = extractTag(raw, "다른시선");
+  if (other) {
+    main = raw.slice(0, raw.indexOf("<다른시선>"));
+  } else if (/<\/다른시선>\s*$/.test(raw)) {
+    const lines = stripTags(raw).split("\n");
+    if (lines.length > 2) {
+      other = (lines.pop() ?? "").trim();
+      main = lines.join("\n");
+    }
+  }
+  const text = stripTags(main);
+  const [first, ...rest] = text.split("\n");
+  const body = rest.join("\n").trim();
+  if (body && first.length <= 40 && !/[.?!]$/.test(first.trim())) {
+    return { title: first.trim(), body, other };
+  }
+  return { title: "", body: text, other };
+}
+
 export function parseReply(raw: string): ParsedReply {
   const title = extractTag(raw, "제목");
   const body = extractTag(raw, "본문");
   const other = extractTag(raw, "다른시선");
-  // 모델이 형식을 무시했을 때: 전체를 본문으로 보여준다.
-  if (!title && !body && raw.length > 0 && !raw.trimStart().startsWith("<")) {
-    return { title: "", body: raw.trim(), other: "" };
+  if (body || raw.trimStart().startsWith("<본문>")) return { title, body, other };
+  if (title) {
+    // 본문 여는 태그만 빠졌을 때: 제목 뒤부터 다른시선 앞까지를 본문으로 본다.
+    const close = raw.match(/<제목>[^<]*<\/[^<>]*>/);
+    if (!close || raw.includes("<본문>")) return { title, body, other };
+    const after = raw.slice((close.index ?? 0) + close[0].length).split("<다른시선>")[0];
+    return { title, body: stripTags(after), other };
   }
-  return { title, body, other };
+  if (!raw.trim() || raw.trimStart().startsWith("<")) return { title, body, other };
+  return parseUntagged(raw);
 }
 
 export interface ParsedFlip {
@@ -53,7 +87,7 @@ export function parseFlip(raw: string): ParsedFlip {
   const story = extractTag(raw, "본문");
   const check = extractTag(raw, "점검");
   if (!title && !story && raw.length > 0 && !raw.trimStart().startsWith("<")) {
-    return { title: "", story: raw.trim(), check: "" };
+    return { title: "", story: stripTags(raw), check: "" };
   }
   return { title, story, check };
 }

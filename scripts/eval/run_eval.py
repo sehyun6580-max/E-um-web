@@ -63,6 +63,8 @@ def main():
                     messages.append({"role": "user", "content": user})
                     raw, headers = call(args.url, mode, args.topic, messages)
                     reply = {"title": tag(raw, "제목"), "body": tag(raw, "본문"), "other": tag(raw, "다른시선")}
+                    if not reply["title"] or not reply["body"] or "</다른시선>" not in raw:
+                        reply["raw"] = raw  # 형식이 깨진 답은 원본도 남긴다
                     if "[[EUM_" in raw:
                         reply["error"] = raw[-300:]
                     log.append({"turn": i, "user": user, **reply})

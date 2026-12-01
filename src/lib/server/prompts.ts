@@ -1,4 +1,4 @@
-import type { Mode, Persona, Relation, Speech, Stage, Topic } from "../types";
+import type { ApiMessage, Mode, Persona, Relation, Speech, Stage, Topic } from "../types";
 import { AGE_LABEL, DEFAULT_PERSONA_ID, GENDER_LABEL } from "../personas";
 
 const BASE = `너는 연애 상담 챗봇 '이음(E-um)'이다. 정답을 내려주는 대신, 사용자가 자기 연애 기준을 스스로 찾도록 돕는다. 감정은 받아주되, 한쪽 이야기만 듣고 맞장구치지 않는다. 감정에 대한 공감과 사실에 대한 동의를 분리하고, 결론은 사용자에게 돌려준다.
@@ -147,6 +147,20 @@ function personaPrompt(p: Persona): string {
   return lines.join("\n");
 }
 
+/**
+ * 화면은 지난 답변을 "제목\n본문"으로 보낸다. 태그 없는 기록을 그대로 주면 모델이 따라서 태그를 빼먹어서,
+ * 모델에 넘길 때만 태그를 다시 붙인다.
+ */
+export function tagHistory(messages: ApiMessage[]): ApiMessage[] {
+  return messages.map((m) => {
+    if (m.role !== "assistant" || m.content.includes("<본문>")) return m;
+    const i = m.content.indexOf("\n");
+    const title = i === -1 ? "" : m.content.slice(0, i).trim();
+    const body = i === -1 ? m.content.trim() : m.content.slice(i + 1).trim();
+    return { ...m, content: `<제목>${title}</제목>\n<본문>${body}</본문>` };
+  });
+}
+
 export function chatSystemPrompt(
   mode: Mode,
   stage: Stage,
@@ -160,6 +174,7 @@ export function chatSystemPrompt(
     TOPIC_PROMPT[topic],
     personaPrompt(persona),
     `# 현재 단계\n${STAGE_LABEL[stage]} (사용자 ${userTurn}번째 발화)`,
+    `# 출력 확인\n이전 답변 기록에는 <다른시선>이 빠져 있다. 새 답변은 어떤 단계에서든 <제목>, <본문>, <다른시선> 세 태그를 모두 한글 그대로 열고 닫는다. <다른시선>을 비울 때도 태그는 쓴다.`,
   ]
     .filter(Boolean)
     .join("\n\n");

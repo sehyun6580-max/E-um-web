@@ -14,7 +14,7 @@ import type {
   Topic,
   UserData,
 } from "@/lib/types";
-import { ERROR_MARK, REFUSAL_MARK, countUserTurns, toApiMessages } from "@/lib/reply";
+import { ERROR_MARK, REFUSAL_MARK, countUserTurns, parseFlip, parseReply, toApiMessages } from "@/lib/reply";
 import { DEFAULT_PERSONA_ID, MAX_CUSTOM_PERSONAS, isPreset, resolvePersona } from "@/lib/personas";
 import ChatPanel from "./ChatPanel";
 import PrismPanel from "./PrismPanel";
@@ -27,6 +27,13 @@ const uid = () => crypto.randomUUID();
 
 const REFUSAL_REPLY =
   "<제목>이 이야기는 여기서 이어가기 어려워요</제목>\n<본문>방금 내용은 이음이 답하기 어려운 주제로 분류됐어요. 표현을 조금 바꿔서 다시 들려주시면 이어서 같이 볼게요.</본문>\n<다른시선></다른시선>";
+
+/** 화면에 보여줄 내용이 있는 답변인지 (태그만 오거나 빈 답변이면 false) */
+function hasReply(raw: string): boolean {
+  const r = parseReply(raw);
+  const f = parseFlip(raw);
+  return Boolean(r.body || f.story || f.check);
+}
 
 type Busy = null | "chat" | "flip";
 
@@ -96,7 +103,7 @@ export default function Workspace({
         patchMessage(msgId, { error: acc.split(ERROR_MARK)[1] || "답변이 중간에 끊겼어요." });
       } else if (acc.includes(REFUSAL_MARK)) {
         patchMessage(msgId, { content: REFUSAL_REPLY });
-      } else if (!acc.trim()) {
+      } else if (!hasReply(acc)) {
         patchMessage(msgId, { error: "빈 답변이 왔어요. 다시 시도해 주세요." });
       }
     } catch (e) {
