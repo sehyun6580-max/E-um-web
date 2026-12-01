@@ -3,7 +3,7 @@
  * 계정과 기록은 이 브라우저(localStorage)에만 저장된다. 기기를 바꾸면 보이지 않는다.
  * 실제 서비스로 옮길 때는 서버 DB(예: Supabase, Vercel Postgres)로 바꾼다.
  */
-import type { Persona, UserData } from "./types";
+import type { ChatMessage, Persona, UserData } from "./types";
 import {
   DEFAULT_PERSONA_ID,
   MAX_CUSTOM_PERSONAS,
@@ -135,8 +135,15 @@ export const emptyData = (): UserData => ({
   personaId: DEFAULT_PERSONA_ID,
   customPersonas: [],
   topic: "dating",
-  letter: { to: "", text: "" },
+  letter: { to: "", text: "", safety: "" },
 });
+
+/** 답변을 받다가 창이 닫힌 메시지를 '다시 시도'할 수 있는 오류로 바꾼다. (pending이 없던 예전 기록은 빈 답변만) */
+function closeCutOff(m: ChatMessage): ChatMessage {
+  if (m.role !== "assistant" || m.error) return m;
+  if (!m.pending && m.content) return m;
+  return { ...m, pending: undefined, error: "답변이 중간에 끊겼어요. 다시 시도해 주세요." };
+}
 
 export function loadData(id: string): UserData {
   const saved = read<Partial<UserData> | null>(dataKey(id), null);
@@ -154,7 +161,7 @@ export function loadData(id: string): UserData {
       : base.personaId;
   const letter = saved.letter ?? base.letter;
   return {
-    messages: Array.isArray(saved.messages) ? saved.messages : base.messages,
+    messages: Array.isArray(saved.messages) ? saved.messages.map(closeCutOff) : base.messages,
     mode: saved.mode === "T" ? "T" : "F",
     notes: Array.isArray(saved.notes) ? saved.notes : base.notes,
     draft: { ...base.draft, ...(saved.draft ?? {}) },
@@ -164,6 +171,7 @@ export function loadData(id: string): UserData {
     letter: {
       to: typeof letter.to === "string" ? letter.to : "",
       text: typeof letter.text === "string" ? letter.text : "",
+      safety: typeof letter.safety === "string" ? letter.safety : "",
     },
   };
 }

@@ -103,6 +103,8 @@ export default function Workspace({
       patchMessage(msgId, {
         error: e instanceof Error ? e.message : "연결이 끊겼어요. 다시 시도해 주세요.",
       });
+    } finally {
+      patchMessage(msgId, { pending: undefined });
     }
   }
 
@@ -141,6 +143,7 @@ export default function Workspace({
       personaId: persona.id,
       personaName: persona.name,
       content: "",
+      pending: true,
       createdAt: now,
     };
     const history = [...data.messages, userMsg];
@@ -156,6 +159,7 @@ export default function Workspace({
       kind: "flip",
       mode: data.mode,
       content: "",
+      pending: true,
       createdAt: Date.now(),
     };
     const history = data.messages;
@@ -174,6 +178,7 @@ export default function Workspace({
       ...(target.kind === "flip" ? {} : { personaId: persona.id, personaName: persona.name }),
       id: uid(),
       content: "",
+      pending: true,
       error: undefined,
       createdAt: Date.now(),
     };
@@ -185,7 +190,8 @@ export default function Workspace({
 
   function resetChat() {
     if (busy) return;
-    setData((d) => ({ ...d, messages: [] }));
+    // 대화를 지우면 그 대화에서 나온 안전 판단도 함께 지운다.
+    setData((d) => ({ ...d, messages: [], letter: { ...d.letter, safety: "" } }));
   }
 
   function setMode(mode: Mode) {
